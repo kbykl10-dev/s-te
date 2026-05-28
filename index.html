@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Üretici Araçları</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'yt-red':     '#ff0000',
+            'yt-dark':    '#0f0f0f',
+            'yt-surface': '#1a1a1a',
+            'yt-card':    '#212121',
+            'yt-raised':  '#2d2d2d',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #1a1a1a; }
+    ::-webkit-scrollbar-thumb { background: #3f3f3f; border-radius: 4px; }
+
+    .nav-btn.active {
+      background: rgba(255, 0, 0, 0.12);
+      color: #ffffff;
+      border-left: 3px solid #ff0000;
+      padding-left: calc(0.75rem - 3px);
+    }
+    .nav-btn { border-left: 3px solid transparent; }
+
+    .btn-red {
+      background: #ff0000;
+      transition: background 0.18s, transform 0.12s;
+    }
+    .btn-red:hover  { background: #cc0000; }
+    .btn-red:active { transform: scale(0.97); }
+
+    .card {
+      background: #212121;
+      border: 1px solid #2d2d2d;
+      border-radius: 16px;
+    }
+
+    .thumb-card {
+      background: #212121;
+      border: 1px solid #2d2d2d;
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .thumb-card:hover { transform: translateY(-3px); border-color: #ff0000; }
+
+    input[type="text"] {
+      background: #2d2d2d;
+      border: 1.5px solid #3a3a3a;
+      border-radius: 12px;
+      color: #fff;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+      width: 100%;
+      padding: 0.85rem 1rem 0.85rem 3rem;
+      font-size: 0.875rem;
+    }
+    input[type="text"]::placeholder { color: #555; }
+    input[type="text"]:focus { border-color: #ff0000; box-shadow: 0 0 0 3px rgba(255,0,0,0.15); }
+
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      padding: 0.7rem 1.2rem;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transform: translateY(6rem);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s;
+      z-index: 100;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { background: #166534; color: #bbf7d0; }
+    .toast.error   { background: #7f1d1d; color: #fecaca; }
+    .toast.info    { background: #1e3a5f; color: #bfdbfe; }
+
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid;
+    }
+    .badge-hd  { background: rgba(16,185,129,0.15); color: #34d399; border-color: #065f46; }
+    .badge-hq  { background: rgba(59,130,246,0.15); color: #60a5fa; border-color: #1e3a8a; }
+    .badge-mq  { background: rgba(139,92,246,0.15); color: #a78bfa; border-color: #4c1d95; }
+    .badge-sd  { background: rgba(245,158,11,0.15); color: #fbbf24; border-color: #78350f; }
+
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      background: #2d2d2d;
+      color: #d1d5db;
+      border-radius: 999px;
+      padding: 0.3rem 0.8rem;
+      font-size: 0.8rem;
+      border: 1px solid #3a3a3a;
+    }
+
+    .shimmer {
+      background: linear-gradient(90deg, #2d2d2d 25%, #3a3a3a 50%, #2d2d2d 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 8px;
+    }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    @media (max-width: 768px) {
+      #sidebar { width: 56px; }
+      #sidebar .sidebar-label { display: none; }
+      #sidebar .sidebar-footer-text { display: none; }
+      main { margin-left: 56px; }
+    }
+  </style>
+</head>
+
+<body class="bg-yt-dark text-white min-h-screen flex">
+
+  <!-- ═══════════ SIDEBAR ═══════════ -->
+  <aside id="sidebar" class="w-60 bg-yt-surface flex flex-col fixed h-full z-20 border-r border-yt-raised transition-all duration-300">
+
+    <!-- Logo -->
+    <div class="px-5 py-5 border-b border-yt-raised flex items-center gap-3">
+      <svg class="w-8 h-8 flex-shrink-0" viewBox="0 0 24 24" fill="#ff0000">
+        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+      </svg>
+      <div class="sidebar-label overflow-hidden">
+        <div class="font-bold text-white text-sm leading-tight">YT Araçları</div>
+        <div class="text-xs text-gray-500">Üretici Paketi</div>
+      </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <div class="sidebar-label text-xs font-semibold text-gray-600 uppercase tracking-widest px-3 mb-3">Araçlar</div>
+
+      <button onclick="showTab('thumbnail')" id="nav-thumbnail"
+        class="nav-btn active w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-white hover:bg-yt-raised transition-colors">
+        <svg class="w-5 h-5 flex-shrink-0 text-yt-red" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+        </svg>
+        <span class="sidebar-label">Thumbnail İndirici</span>
+      </button>
+
+      <button onclick="showTab('tags')" id="nav-tags"
+        class="nav-btn w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-400 hover:bg-yt-raised hover:text-white transition-colors">
+        <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9C11.95 21.78 12.45 22 13 22c.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/>
+        </svg>
+        <span class="sidebar-label">Etiket Çıkarıcı</span>
+      </button>
+
+      <button onclick="showTab('description')" id="nav-description"
+        class="nav-btn w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-400 hover:bg-yt-raised hover:text-white transition-colors">
+        <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M14 17H4v2h10v-2zm6-8H4v2h16V9zM4 15h16v-2H4v2zM4 5v2h16V5H4z"/>
+        </svg>
+        <span class="sidebar-label">Açıklama Çıkarıcı</span>
+      </button>
+
+      <div class="sidebar-label text-xs font-semibold text-gray-600 uppercase tracking-widest px-3 mt-6 mb-3">Yakında</div>
+
+      <div class="nav-btn w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-600 cursor-not-allowed">
+        <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
+        </svg>
+        <span class="sidebar-label flex items-center gap-2">
+          Video İndirici
+          <span class="text-xs bg-yt-raised text-gray-500 px-2 py-0.5 rounded-full">Çok yakında</span>
+        </span>
+      </div>
+
+      <div class="nav-btn w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-600 cursor-not-allowed">
+        <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/>
+        </svg>
+        <span class="sidebar-label flex items-center gap-2">
+          İstatistik Analizi
+          <span class="text-xs bg-yt-raised text-gray-500 px-2 py-0.5 rounded-full">Çok yakında</span>
+        </span>
+      </div>
+    </nav>
+
+    <!-- Footer -->
+    <div class="px-5 py-4 border-t border-yt-raised">
+      <div class="sidebar-footer-text text-xs text-gray-600 text-center">YT Üretici Araçları © 2025</div>
+    </div>
+  </aside>
+
+  <!-- ═══════════ MAIN AREA ═══════════ -->
+  <main class="ml-60 flex-1 flex flex-col min-h-screen transition-all duration-300">
+
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-10 border-b border-yt-raised px-8 py-4" style="background: rgba(26,26,26,0.85); backdrop-filter: blur(12px);">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 id="page-title" class="text-lg font-bold">Thumbnail İndirici</h1>
+          <p id="page-desc" class="text-xs text-gray-500 mt-0.5">YouTube videolarının kapak görsellerini indirin</p>
+        </div>
+        <span class="text-xs bg-red-900/30 text-yt-red border border-red-900/50 px-3 py-1 rounded-full font-semibold">Beta</span>
+      </div>
+    </header>
+
+    <!-- Page Content -->
+    <div class="flex-1 p-8">
+
+
+      <!-- ════════════════════════════════
+           TAB 1 — THUMBNAIL İNDİRİCİ
+           ════════════════════════════════ -->
+      <div id="tab-thumbnail" class="tab-content active">
+
+        <!-- Input Card -->
+        <div class="card p-6 mb-7">
+          <label class="block text-sm font-semibold text-gray-300 mb-3">
+            YouTube Video Linki
+          </label>
+          <div class="flex gap-3">
+            <div class="flex-1 relative">
+              <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+              </svg>
+              <input type="text" id="thumb-input"
+                placeholder="https://www.youtube.com/watch?v=… veya https://youtu.be/…"
+                onkeydown="if(event.key==='Enter') getThumbnails()" />
+            </div>
+            <button onclick="getThumbnails()" class="btn-red flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold whitespace-nowrap">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+              </svg>
+              Görselleri Getir
+            </button>
+          </div>
+          <p class="text-xs text-gray-600 mt-2">Desteklenen: youtube.com/watch?v= · youtu.be/ · youtube.com/shorts/</p>
+        </div>
+
+        <!-- Error -->
+        <div id="thumb-error" class="hidden card border-red-900/60 bg-red-900/10 p-4 mb-6 text-red-400 text-sm flex items-center gap-2" style="border-radius:12px;">
+          <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+          <span id="thumb-error-msg"></span>
+        </div>
+
+        <!-- Results -->
+        <div id="thumb-results" class="hidden">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-1 h-6 bg-yt-red rounded-full"></div>
+            <h2 class="text-base font-bold">Kapak Görselleri</h2>
+            <code id="vid-id-badge" class="text-xs bg-yt-raised text-gray-400 px-3 py-1 rounded-full font-mono"></code>
+          </div>
+
+          <!-- Grid -->
+          <div id="thumb-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 mb-5"></div>
+
+          <!-- Info note -->
+          <div class="flex items-start gap-2.5 bg-blue-950/40 border border-blue-900/40 rounded-xl p-4 text-sm text-blue-300">
+            <svg class="w-4 h-4 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+            <span><strong>İpucu:</strong> "İndir / Aç" butonu görseli yeni sekmede açar. Oradan <strong>sağ tık → Resmi Farklı Kaydet</strong> ile kaydedebilirsiniz.</span>
+          </div>
+        </div>
+
+      </div><!-- /tab-thumbnail -->
+
+
+      <!-- ════════════════════════════════
+           TAB 2 — ETİKET ÇIKARICI
+           ════════════════════════════════ -->
+      <div id="tab-tags" class="tab-content">
+
+        <!-- Input -->
+        <div class="card p-6 mb-6">
+          <label class="block text-sm font-semibold text-gray-300 mb-3">YouTube Video Linki</label>
+          <div class="flex gap-3">
+            <div class="flex-1 relative">
+              <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9C11.95 21.78 12.45 22 13 22c.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/>
+              </svg>
+              <input type="text" id="tags-input" placeholder="https://www.youtube.com/watch?v=…"
+                onkeydown="if(event.key==='Enter') handleTagsExtract()" />
+            </div>
+            <button onclick="handleTagsExtract()" class="btn-red flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold whitespace-nowrap">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9C11.95 21.78 12.45 22 13 22c.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/>
+              </svg>
+              Etiketleri Çıkar
+            </button>
+          </div>
+        </div>
+
+        <!-- Backend notice -->
+        <div class="flex items-start gap-4 bg-amber-950/30 border border-amber-900/40 rounded-2xl p-5 mb-7">
+          <div class="bg-amber-500/15 rounded-full p-2 flex-shrink-0">
+            <svg class="w-5 h-5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          </div>
+          <div>
+            <p class="font-semibold text-amber-400 text-sm mb-1">Backend bağlantısı gerekiyor</p>
+            <p class="text-xs text-gray-400 leading-relaxed">Bu özellik YouTube Data API v3 ile çalışır. API anahtarını backend'e ekledikten sonra aşağıdaki arayüz gerçek verilerle dolacak. Kopyalama butonları şimdiden hazır.</p>
+          </div>
+        </div>
+
+        <!-- Tag pills result area -->
+        <div class="card p-6 mb-5">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-yt-red" fill="currentColor" viewBox="0 0 24 24"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9C11.95 21.78 12.45 22 13 22c.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg>
+              <span class="font-semibold text-sm">Video Etiketleri</span>
+              <span id="tags-count-badge" class="text-xs bg-yt-raised text-gray-500 px-2.5 py-0.5 rounded-full">0 etiket</span>
+            </div>
+            <button onclick="copyToClipboard('tags-comma-text', 'Etiketler kopyalandı!')"
+              class="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white bg-yt-raised hover:bg-gray-600 px-3 py-2 rounded-lg transition-colors">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+              Tümünü Kopyala
+            </button>
+          </div>
+          <div id="tags-pills" class="flex flex-wrap gap-2 min-h-10">
+            <span class="pill-tag italic text-gray-600">Etiketler burada görünecek…</span>
+          </div>
+        </div>
+
+        <!-- Comma format -->
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-sm font-semibold text-gray-300">Virgülle Ayrılmış Format</span>
+            <button onclick="copyToClipboard('tags-comma-text', 'Kopyalandı!')"
+              class="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white bg-yt-raised hover:bg-gray-600 px-3 py-2 rounded-lg transition-colors">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+              Kopyala
+            </button>
+          </div>
+          <p id="tags-comma-text" class="text-sm text-gray-500 font-mono italic">etiket1, etiket2, etiket3…</p>
+        </div>
+
+      </div><!-- /tab-tags -->
+
+
+      <!-- ════════════════════════════════
+           TAB 3 — AÇIKLAMA ÇIKARICI
+           ════════════════════════════════ -->
+      <div id="tab-description" class="tab-content">
+
+        <!-- Input -->
+        <div class="card p-6 mb-6">
+          <label class="block text-sm font-semibold text-gray-300 mb-3">YouTube Video Linki</label>
+          <div class="flex gap-3">
+            <div class="flex-1 relative">
+              <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M14 17H4v2h10v-2zm6-8H4v2h16V9zM4 15h16v-2H4v2zM4 5v2h16V5H4z"/>
+              </svg>
+              <input type="text" id="desc-input" placeholder="https://www.youtube.com/watch?v=…"
+                onkeydown="if(event.key==='Enter') handleDescExtract()" />
+            </div>
+            <button onclick="handleDescExtract()" class="btn-red flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold whitespace-nowrap">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M14 17H4v2h10v-2zm6-8H4v2h16V9zM4 15h16v-2H4v2zM4 5v2h16V5H4z"/>
+              </svg>
+              Açıklamayı Çıkar
+            </button>
+          </div>
+        </div>
+
+        <!-- Backend notice -->
+        <div class="flex items-start gap-4 bg-amber-950/30 border border-amber-900/40 rounded-2xl p-5 mb-7">
+          <div class="bg-amber-500/15 rounded-full p-2 flex-shrink-0">
+            <svg class="w-5 h-5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          </div>
+          <div>
+            <p class="font-semibold text-amber-400 text-sm mb-1">Backend bağlantısı gerekiyor</p>
+            <p class="text-xs text-gray-400 leading-relaxed">Bu özellik YouTube Data API v3 kullanır. API entegrasyonu tamamlandığında açıklama metni aşağıya otomatik yüklenecek.</p>
+          </div>
+        </div>
+
+        <!-- Description box -->
+        <div class="card overflow-hidden">
+          <div class="flex items-center justify-between px-6 py-4 border-b border-yt-raised">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-yt-red" fill="currentColor" viewBox="0 0 24 24"><path d="M14 17H4v2h10v-2zm6-8H4v2h16V9zM4 15h16v-2H4v2zM4 5v2h16V5H4z"/></svg>
+              <span class="font-semibold text-sm">Video Açıklaması</span>
+            </div>
+            <button onclick="copyToClipboard('desc-content', 'Açıklama kopyalandı!')"
+              class="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white bg-yt-raised hover:bg-gray-600 px-3 py-2 rounded-lg transition-colors">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+              Kopyala
+            </button>
+          </div>
+          <div class="p-6">
+            <pre id="desc-content" class="text-sm text-gray-500 font-sans italic whitespace-pre-wrap min-h-32">Video açıklaması burada görünecek…</pre>
+          </div>
+        </div>
+
+      </div><!-- /tab-description -->
+
+
+    </div><!-- /page content -->
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast success">
+    <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+      <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+    </svg>
+    <span id="toast-msg">İşlem başarılı!</span>
+  </div>
+
+
+  <!-- ═══════════ JAVASCRIPT ═══════════ -->
+  <script>
+    /* ── Tab switching ─────────────────────────────────────── */
+    const TAB_META = {
+      thumbnail:   ['Thumbnail İndirici',   'YouTube videolarının kapak görsellerini indirin'],
+      tags:        ['Etiket Çıkarıcı',       'Video etiketlerini görüntüleyin ve kopyalayın'],
+      description: ['Açıklama Çıkarıcı',    'Video açıklamasını çıkarın ve düzenleyin'],
+    };
+
+    function showTab(name) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('active', 'text-white');
+        btn.classList.add('text-gray-400');
+      });
+
+      document.getElementById('tab-' + name).classList.add('active');
+      const btn = document.getElementById('nav-' + name);
+      btn.classList.add('active', 'text-white');
+      btn.classList.remove('text-gray-400');
+
+      const [title, desc] = TAB_META[name];
+      document.getElementById('page-title').textContent = title;
+      document.getElementById('page-desc').textContent  = desc;
+    }
+
+
+    /* ── Extract video ID ──────────────────────────────────── */
+    function extractVideoId(url) {
+      const s = url.trim();
+      const patterns = [
+        /[?&]v=([a-zA-Z0-9_-]{11})/,
+        /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/(?:embed|v|shorts)\/([a-zA-Z0-9_-]{11})/,
+        /^([a-zA-Z0-9_-]{11})$/,
+      ];
+      for (const p of patterns) {
+        const m = s.match(p);
+        if (m) return m[1];
+      }
+      return null;
+    }
+
+
+    /* ── Thumbnail fetcher ─────────────────────────────────── */
+    const QUALITIES = [
+      { key: 'maxresdefault', label: 'HD Max', res: '1280×720', badgeCls: 'badge-hd' },
+      { key: 'hqdefault',     label: 'HQ',     res: '480×360',  badgeCls: 'badge-hq' },
+      { key: 'mqdefault',     label: 'MQ',     res: '320×180',  badgeCls: 'badge-mq' },
+      { key: 'sddefault',     label: 'SD',     res: '640×480',  badgeCls: 'badge-sd' },
+    ];
+
+    function getThumbnails() {
+      const raw = document.getElementById('thumb-input').value.trim();
+      const errDiv  = document.getElementById('thumb-error');
+      const resDiv  = document.getElementById('thumb-results');
+      const grid    = document.getElementById('thumb-grid');
+
+      errDiv.classList.add('hidden');
+      resDiv.classList.add('hidden');
+      grid.innerHTML = '';
+
+      if (!raw) { showThumbError('Lütfen bir YouTube video linki girin.'); return; }
+
+      const id = extractVideoId(raw);
+      if (!id)  { showThumbError('Geçerli bir YouTube bağlantısı giriniz.\nÖrnek: https://www.youtube.com/watch?v=dQw4w9WgXcQ'); return; }
+
+      document.getElementById('vid-id-badge').textContent = 'Video ID: ' + id;
+
+      QUALITIES.forEach(q => {
+        const imgUrl = `https://img.youtube.com/vi/${id}/${q.key}.jpg`;
+        const card = document.createElement('div');
+        card.className = 'thumb-card';
+        card.innerHTML = `
+          <div class="relative bg-black aspect-video overflow-hidden">
+            <img
+              src="${imgUrl}"
+              alt="${q.label}"
+              class="w-full h-full object-cover"
+              loading="lazy"
+              onerror="this.closest('.thumb-card').classList.add('opacity-40'); this.closest('.thumb-card').querySelector('.unavail').classList.remove('hidden'); this.style.display='none';"
+            />
+            <div class="unavail hidden absolute inset-0 flex items-center justify-center bg-yt-raised text-gray-500 text-xs">Bu kalite mevcut değil</div>
+            <span class="badge ${q.badgeCls} absolute top-2.5 left-2.5">${q.label}</span>
+          </div>
+          <div class="p-4">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <p class="font-semibold text-sm">${q.label} Kalite</p>
+                <p class="text-xs text-gray-500">${q.res}</p>
+              </div>
+              <code class="text-xs text-gray-600 font-mono">${q.key}</code>
+            </div>
+            <a href="${imgUrl}" target="_blank" rel="noopener noreferrer"
+              class="btn-red w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
+              </svg>
+              İndir / Aç
+            </a>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      resDiv.classList.remove('hidden');
+    }
+
+    function showThumbError(msg) {
+      document.getElementById('thumb-error-msg').textContent = msg;
+      document.getElementById('thumb-error').classList.remove('hidden');
+    }
+
+
+    /* ── Tags tab (UI ready, backend needed) ───────────────── */
+    function handleTagsExtract() {
+      const url = document.getElementById('tags-input').value.trim();
+      if (!url) { showToast('Lütfen bir video linki girin.', 'error'); return; }
+      const id = extractVideoId(url);
+      if (!id)  { showToast('Geçerli bir YouTube bağlantısı girin.', 'error'); return; }
+
+      /* ── placeholder: backend buraya bağlanacak ── */
+      showToast('Backend bağlantısı bekleniyor…', 'info');
+
+      /* Örnek: gerçek API'den gelen yanıt şu fonksiyonu çağırır:
+         renderTags(['javascript', 'tutorial', 'web dev', 'react', 'frontend']); */
+    }
+
+    function renderTags(tagsArray) {
+      const pills = document.getElementById('tags-pills');
+      const comma = document.getElementById('tags-comma-text');
+      const badge = document.getElementById('tags-count-badge');
+
+      pills.innerHTML = '';
+      tagsArray.forEach(tag => {
+        const span = document.createElement('span');
+        span.className = 'pill-tag';
+        span.textContent = tag;
+        pills.appendChild(span);
+      });
+      comma.textContent = tagsArray.join(', ');
+      badge.textContent = tagsArray.length + ' etiket';
+    }
+
+
+    /* ── Description tab (UI ready, backend needed) ────────── */
+    function handleDescExtract() {
+      const url = document.getElementById('desc-input').value.trim();
+      if (!url) { showToast('Lütfen bir video linki girin.', 'error'); return; }
+      const id = extractVideoId(url);
+      if (!id)  { showToast('Geçerli bir YouTube bağlantısı girin.', 'error'); return; }
+
+      /* ── placeholder: backend buraya bağlanacak ── */
+      showToast('Backend bağlantısı bekleniyor…', 'info');
+
+      /* Örnek: gerçek API'den gelen yanıt şu fonksiyonu çağırır:
+         renderDescription('Video açıklama metni…'); */
+    }
+
+    function renderDescription(text) {
+      const el = document.getElementById('desc-content');
+      el.textContent = text;
+      el.classList.remove('italic', 'text-gray-500');
+      el.classList.add('text-gray-200');
+    }
+
+
+    /* ── Clipboard ─────────────────────────────────────────── */
+    function copyToClipboard(elementId, successMsg) {
+      const text = document.getElementById(elementId).textContent;
+      const placeholders = [
+        'etiket1, etiket2, etiket3…',
+        'Etiketler burada görünecek…',
+        'Video açıklaması burada görünecek…',
+      ];
+      if (placeholders.some(p => text.trim() === p.trim())) {
+        showToast('Kopyalanacak içerik yok!', 'error');
+        return;
+      }
+      navigator.clipboard.writeText(text)
+        .then(() => showToast(successMsg || 'Kopyalandı!', 'success'))
+        .catch(() => showToast('Kopyalama başarısız.', 'error'));
+    }
+
+
+    /* ── Toast ─────────────────────────────────────────────── */
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      const el  = document.getElementById('toast');
+      const txt = document.getElementById('toast-msg');
+
+      txt.textContent = msg;
+      el.className = 'toast ' + type;
+      el.classList.add('show');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+  </script>
+</body>
+</html>
